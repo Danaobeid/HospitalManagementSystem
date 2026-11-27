@@ -1,0 +1,126 @@
+package org.example.hospitalmanagementsystem.ui;
+
+import org.example.hospitalmanagementsystem.dao.DepartmentDao;
+import org.example.hospitalmanagementsystem.model.Department;
+import org.example.hospitalmanagementsystem.model.Role;
+import org.example.hospitalmanagementsystem.security.Session;
+import javafx.geometry.Insets;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.VBox;
+
+public class DepartmentView extends VBox {
+
+    private final DepartmentDao dao = new DepartmentDao();
+    private final TableView<Department> table = new TableView<>();
+    private final TextField search = new TextField();
+    private final TextField name = new TextField();
+    private final TextField location = new TextField();
+    private final TextField phone = new TextField();
+    private final Label message = new Label();
+
+    public DepartmentView() {
+        super(10);
+        setPadding(new Insets(10));
+
+        search.setPromptText("Search by name or location");
+        search.setPrefWidth(260);
+        Button find = new Button("Search");
+        find.setOnAction(e -> Ui.run(this::refresh));
+        search.setOnAction(e -> Ui.run(this::refresh));
+        Button showAll = new Button("Show all");
+        showAll.setOnAction(e -> {
+            search.clear();
+            Ui.run(this::refresh);
+        });
+
+        Ui.column(table, "ID", Department::id);
+        Ui.column(table, "Name", Department::name);
+        Ui.column(table, "Location", Department::location);
+        Ui.column(table, "Phone", Department::phone);
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        VBox.setVgrow(table, Priority.ALWAYS);
+
+        getChildren().addAll(new HBox(8, search, find, showAll), table);
+
+        // Only the administrator gets the editing form. The DAO checks the role again.
+        if (Session.getCurrentUser().getRole() == Role.Administrator) {
+            addForm();
+        }
+        getChildren().add(message);
+        Ui.run(this::refresh);
+    }
+
+    private void addForm() {
+        name.setPromptText("Name *");
+        location.setPromptText("Location");
+        phone.setPromptText("Phone");
+
+        table.getSelectionModel().selectedItemProperty().addListener((obs, old, d) -> {
+            if (d != null) {
+                name.setText(d.name());
+                location.setText(d.location());
+                phone.setText(d.phone());
+            }
+        });
+
+        Button add = new Button("Add new");
+        add.setOnAction(e -> save(() -> dao.add(name.getText(), location.getText(), phone.getText()),
+                "Department added."));
+
+        Button update = new Button("Save changes");
+        update.setOnAction(e -> {
+            Department d = selected();
+            if (d != null) {
+                save(() -> dao.update(d.id(), name.getText(), location.getText(), phone.getText()),
+                        "Department updated.");
+            }
+        });
+
+        Button delete = new Button("Delete");
+        delete.setOnAction(e -> {
+            Department d = selected();
+            if (d != null && Ui.confirm("Delete the department \"" + d.name() + "\"?")) {
+                save(() -> dao.delete(d.id()), "Department deleted.");
+            }
+        });
+
+        Button clear = new Button("Clear form");
+        clear.setOnAction(e -> clearForm());
+
+        getChildren().addAll(new HBox(8, name, location, phone), new HBox(8, add, update, delete, clear));
+    }
+
+    private Department selected() {
+        Department d = table.getSelectionModel().getSelectedItem();
+        if (d == null) {
+            message.setText("Select a department in the table first.");
+        }
+        return d;
+    }
+
+    /** The form is cleared only on success, so input is kept after an error. */
+    private void save(Ui.Action action, String success) {
+        message.setText("");
+        if (Ui.run(action)) {
+            clearForm();
+            Ui.run(this::refresh);
+            message.setText(success);
+        }
+    }
+
+    private void clearForm() {
+        table.getSelectionModel().clearSelection();
+        name.clear();
+        location.clear();
+        phone.clear();
+    }
+
+    private void refresh() throws Exception {
+        table.getItems().setAll(dao.search(search.getText()));
+    }
+}
