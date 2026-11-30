@@ -1,6 +1,7 @@
 package org.example.hospitalmanagementsystem;
 
 import org.example.hospitalmanagementsystem.security.AuthService;
+import org.example.hospitalmanagementsystem.security.PasswordService;
 import org.example.hospitalmanagementsystem.security.PasswordVerifier;
 import org.example.hospitalmanagementsystem.security.Session;
 import org.example.hospitalmanagementsystem.ui.LoginView;
@@ -22,10 +23,7 @@ public class HelloApplication extends Application {
     }
 
     private void showLogin() {
-        // TODO: replace with your partner's password check. Until then every login fails safely.
-        PasswordVerifier verifier = (plain, hash) -> {
-            throw new SecurityException("Password check is not connected yet.");
-        };
+        PasswordVerifier verifier = PasswordService::matches;
 
         LoginView login = new LoginView(new AuthService(verifier), user -> {
             Session.login(user);
