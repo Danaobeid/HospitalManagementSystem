@@ -3,6 +3,7 @@ package org.example.hospitalmanagementsystem.service;
 import org.example.hospitalmanagementsystem.dao.PatientDao;
 import org.example.hospitalmanagementsystem.model.Patient;
 import org.example.hospitalmanagementsystem.model.Role;
+import org.example.hospitalmanagementsystem.security.Authorization;
 import org.example.hospitalmanagementsystem.security.Session;
 
 import java.sql.SQLException;
@@ -19,18 +20,24 @@ public class PatientService {
             List.of("A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-");
 
     private static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
+    private static final Pattern PHONE = Pattern.compile("^[0-9+\\-\\s]{5,25}$");
     private static final Set<String> G = Set.copyOf(GENDERS);
     private static final Set<String> B = Set.copyOf(BLOOD_TYPES);
 
     private final PatientDao dao = new PatientDao();
 
     public List<Patient> search(String term) throws SQLException {
-        Session.requireRole(Role.Administrator, Role.Receptionist, Role.Doctor);
-        return term == null || term.isBlank() ? dao.findAll() : dao.search(term.trim());
+        Authorization.requireRole(Role.Administrator, Role.Receptionist, Role.Doctor);
+        List<Patient> list = (term == null || term.isBlank())
+                ? dao.findAll() : dao.search(term.trim());
+        if (Session.getCurrentUser().getRole() == Role.Doctor) {
+            return list.stream().map(this::careView).toList();
+        }
+        return list;
     }
 
     public void add(Patient p) throws SQLException {
-        Session.requireRole(Role.Administrator, Role.Receptionist);
+        Authorization.requireRole(Role.Administrator, Role.Receptionist);
         validate(p);
         try {
             dao.insert(clean(p));
@@ -40,7 +47,9 @@ public class PatientService {
     }
 
     public void update(Patient p) throws SQLException {
-        Session.requireRole(Role.Administrator, Role.Receptionist);
+        Authorization.requireRole(Role.Administrator, Role.Receptionist);
+        if (p.patientId() <= 0)
+            throw new IllegalArgumentException("Select a patient from the table first.");
         validate(p);
         try {
             dao.update(clean(p));
@@ -50,7 +59,7 @@ public class PatientService {
     }
 
     public void delete(int patientId) throws SQLException {
-        Session.requireRole(Role.Administrator);
+        Authorization.requireRole(Role.Administrator);
         try {
             dao.delete(patientId);
         } catch (SQLIntegrityConstraintViolationException e) {
@@ -59,9 +68,17 @@ public class PatientService {
         }
     }
 
+    // Doctors see only what is needed for care: no phone, email or address.
+    private Patient careView(Patient p) {
+        return new Patient(p.patientId(), p.firstName(), p.lastName(),
+                p.dateOfBirth(), p.gender(), null, null, null, p.bloodType());
+    }
+
     private void validate(Patient p) {
         if (blank(p.firstName()) || blank(p.lastName()))
             throw new IllegalArgumentException("First name and last name are required.");
+        max(p.firstName(), 50, "First name");
+        max(p.lastName(), 50, "Last name");
         if (p.dateOfBirth() == null)
             throw new IllegalArgumentException("Date of birth is required.");
         if (p.dateOfBirth().isAfter(LocalDate.now()))
@@ -70,8 +87,20 @@ public class PatientService {
             throw new IllegalArgumentException("Please choose a gender.");
         if (!blank(p.bloodType()) && !B.contains(p.bloodType()))
             throw new IllegalArgumentException("Blood type is not valid.");
-        if (!blank(p.email()) && !EMAIL.matcher(p.email().trim()).matches())
-            throw new IllegalArgumentException("Email format is not valid (example: name@example.com).");
+        if (!blank(p.email())) {
+            if (!EMAIL.matcher(p.email().trim()).matches())
+                throw new IllegalArgumentException("Email format is not valid (example: name@example.com).");
+            max(p.email(), 120, "Email");
+        }
+        if (!blank(p.phone()) && !PHONE.matcher(p.phone().trim()).matches())
+            throw new IllegalArgumentException(
+                    "Phone may contain digits, +, - and spaces only (5 to 25 characters).");
+        max(p.address(), 255, "Address");
+    }
+
+    private void max(String s, int n, String label) {
+        if (s != null && s.trim().length() > n)
+            throw new IllegalArgumentException(label + " must be at most " + n + " characters.");
     }
 
     private Patient clean(Patient p) {

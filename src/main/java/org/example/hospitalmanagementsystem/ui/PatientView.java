@@ -16,6 +16,7 @@ public class PatientView extends BorderPane {
 
     private final PatientService service = new PatientService();
     private final Role role = Session.getCurrentUser().getRole();
+    private final boolean isDoctor = role == Role.Doctor;
     private final TableView<Patient> table = new TableView<>();
     private final TextField search = new TextField();
     private final TextField first = new TextField(), last = new TextField(),
@@ -54,9 +55,13 @@ public class PatientView extends BorderPane {
                 col("Name", Patient::fullName),
                 col("Date of birth", p -> String.valueOf(p.dateOfBirth())),
                 col("Gender", Patient::gender),
-                col("Blood", p -> nz(p.bloodType())),
-                col("Phone", p -> nz(p.phone())),
-                col("Email", p -> nz(p.email())));
+                col("Blood", p -> nz(p.bloodType())));
+        if (!isDoctor) {
+            table.getColumns().addAll(
+                    col("Phone", p -> nz(p.phone())),
+                    col("Email", p -> nz(p.email())));
+        }
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.getSelectionModel().selectedItemProperty().addListener((o, a, p) -> fill(p));
     }
 
@@ -69,8 +74,12 @@ public class PatientView extends BorderPane {
         box.getChildren().addAll(
                 new Label("First name *"), first, new Label("Last name *"), last,
                 new Label("Date of birth *"), dob, new Label("Gender *"), gender,
-                new Label("Blood type"), blood, new Label("Phone"), phone,
-                new Label("Email"), email, new Label("Address"), address);
+                new Label("Blood type"), blood);
+        if (!isDoctor) {
+            box.getChildren().addAll(
+                    new Label("Phone"), phone, new Label("Email"), email,
+                    new Label("Address"), address);
+        }
 
         boolean canEdit = role == Role.Administrator || role == Role.Receptionist;
         if (canEdit) {
@@ -104,11 +113,13 @@ public class PatientView extends BorderPane {
                     address.getText(), blood.getValue());
             if (isNew) service.add(p); else service.update(p);
             info(isNew ? "Patient added successfully." : "Patient updated successfully.");
+            table.getSelectionModel().clearSelection();
             fill(null);
             refresh();
         } catch (IllegalArgumentException | SecurityException e) {
             error(e.getMessage());
         } catch (Exception e) {
+            e.printStackTrace();
             error("Database error. Please check the connection and try again.");
         }
     }
@@ -124,11 +135,13 @@ public class PatientView extends BorderPane {
         try {
             service.delete(sel.patientId());
             info("Patient deleted.");
+            table.getSelectionModel().clearSelection();
             fill(null);
             refresh();
         } catch (IllegalArgumentException | SecurityException e) {
             error(e.getMessage());
         } catch (Exception e) {
+            e.printStackTrace();
             error("Database error. Please check the connection and try again.");
         }
     }
@@ -139,6 +152,7 @@ public class PatientView extends BorderPane {
         } catch (SecurityException e) {
             error(e.getMessage());
         } catch (Exception e) {
+            e.printStackTrace();
             error("Could not load patients. Please check the database connection.");
         }
     }

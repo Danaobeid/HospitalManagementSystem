@@ -37,6 +37,9 @@ public class MainView extends BorderPane {
                 Role.Administrator, Role.Receptionist);
         addPage("Appointments", () -> new AppointmentView(),
                 Role.Administrator, Role.Receptionist, Role.Doctor);
+        addPage("Patients", () -> new PatientView(),
+                Role.Administrator, Role.Receptionist, Role.Doctor);
+
 
         Button logout = new Button("Log out");
         logout.setMaxWidth(Double.MAX_VALUE);
