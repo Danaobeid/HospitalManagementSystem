@@ -1,0 +1,2 @@
+/* Kept for backward compatibility: screens that load styles.css get the full design system. */
+@import "theme.css";

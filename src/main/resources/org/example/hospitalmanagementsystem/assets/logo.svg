@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 64" width="300" height="64" role="img" aria-labelledby="t">
+  <title id="t">Hospital Management System</title>
+  <defs>
+    <linearGradient id="shield" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6CC7CF"/>
+      <stop offset="1" stop-color="#2F8A96"/>
+    </linearGradient>
+  </defs>
+  <!-- Mark: shield + medical cross + heartbeat (same geometry as ui/Logo.java) -->
+  <path d="M32 4 L53 11.5 C54.2 11.9 55 13 55 14.3 V30 C55 44.5 45.5 55 32 60 C18.5 55 9 44.5 9 30 V14.3 C9 13 9.8 11.9 11 11.5 Z"
+        fill="url(#shield)"/>
+  <path d="M27.5 16 H36.5 V24.5 H45 V33.5 H36.5 V42 H27.5 V33.5 H19 V24.5 H27.5 Z"
+        fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/>
+  <polyline points="19.5,29 25,29 27.5,24 31.5,35 35,26.5 37.5,29 44.5,29"
+            fill="none" stroke="#2F8A96" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Wordmark -->
+  <text x="70" y="31" font-family="Inter, Segoe UI, sans-serif" font-size="20" font-weight="700" fill="#111827">HOSPITAL</text>
+  <text x="70" y="49" font-family="Inter, Segoe UI, sans-serif" font-size="11.5" font-weight="600" letter-spacing="1.6" fill="#2F8A96">MANAGEMENT SYSTEM</text>
+</svg>
