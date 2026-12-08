@@ -14,6 +14,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
@@ -45,8 +46,8 @@ public class AppointmentView extends VBox {
     private final ComboBox<AppointmentStatus> status = new ComboBox<>();
 
     public AppointmentView() {
-        super(10);
-        setPadding(new Insets(10));
+        super(16);
+        setPadding(new Insets(6, 0, 0, 0));
 
         findPatient.setPromptText("Patient name");
         findDoctor.setPromptText("Doctor name");
@@ -58,6 +59,7 @@ public class AppointmentView extends VBox {
         Button find = new Button("Search");
         find.setOnAction(e -> Ui.run(this::refresh));
         Button showAll = new Button("Show all");
+        showAll.getStyleClass().add("secondary");
         showAll.setOnAction(e -> {
             findPatient.clear();
             findDoctor.clear();
@@ -71,22 +73,26 @@ public class AppointmentView extends VBox {
             filters.getChildren().add(findDoctor);
         }
         filters.getChildren().addAll(findDate, findStatus, find, showAll);
+        filters.getStyleClass().add("toolbar");
+        filters.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
 
         Ui.column(table, "ID", Appointment::id);
         Ui.column(table, "Patient", a -> a.patientName() + " (#" + a.patientId() + ")");
         Ui.column(table, "Doctor", a -> a.doctorName() + " (#" + a.doctorId() + ")");
         Ui.column(table, "Date and time", a -> a.dateTime().format(DATE_TIME));
         Ui.column(table, "Reason", Appointment::reason);
-        Ui.column(table, "Status", Appointment::status);
-        Ui.column(table, "Medical record", a -> a.hasRecord() ? "Yes" : "No");
+        Ui.badges(Ui.column(table, "Status", Appointment::status));
+        Ui.badges(Ui.column(table, "Medical record", a -> a.hasRecord() ? "Yes" : "No"));
+        table.setPlaceholder(new Label("No appointments found."));
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
         VBox.setVgrow(table, Priority.ALWAYS);
 
-        getChildren().addAll(filters, table);
+        getChildren().addAll(Ui.pageHeader("Appointments", "Book, reschedule and track patient visits."),
+                filters, table);
         if (role != Role.Doctor) {
             addForm();
         }
-        getChildren().add(message);
+        getChildren().add(Ui.statusMessage(message));
         Ui.run(this::refresh);
     }
 
@@ -120,6 +126,7 @@ public class AppointmentView extends VBox {
                 "Appointment created."));
 
         Button update = new Button("Save changes");
+        update.getStyleClass().add("secondary");
         update.setOnAction(e -> {
             Appointment a = selected();
             if (a != null) {
@@ -129,11 +136,13 @@ public class AppointmentView extends VBox {
         });
 
         Button clear = new Button("Clear form");
+        clear.getStyleClass().add("ghost");
         clear.setOnAction(e -> clearForm());
 
         FlowPane buttons = new FlowPane(8, 8, create, update, clear);
         if (role == Role.Administrator) {
             Button delete = new Button("Delete");
+            delete.getStyleClass().add("danger");
             delete.setOnAction(e -> {
                 Appointment a = selected();
                 if (a != null && Ui.confirm("Delete appointment #" + a.id() + "?")) {
@@ -142,7 +151,17 @@ public class AppointmentView extends VBox {
             });
             buttons.getChildren().add(delete);
         }
-        getChildren().addAll(new FlowPane(8, 8, patient, doctor, date, time, reason, status), buttons);
+        Label heading = new Label("Appointment details");
+        heading.getStyleClass().add("section-title");
+        patient.setPrefWidth(200);
+        doctor.setPrefWidth(200);
+        reason.setPrefWidth(220);
+        FlowPane fields = new FlowPane(14, 12,
+                Ui.field("Patient *", patient), Ui.field("Doctor *", doctor), Ui.field("Date *", date),
+                Ui.field("Time *", time), Ui.field("Reason", reason), Ui.field("Status", status));
+        VBox card = new VBox(14, heading, fields, buttons);
+        card.getStyleClass().add("card");
+        getChildren().add(card);
     }
 
     private static Integer id(ComboBox<Option> box) {

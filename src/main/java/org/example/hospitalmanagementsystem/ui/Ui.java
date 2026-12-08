@@ -1,10 +1,14 @@
 package org.example.hospitalmanagementsystem.ui;
 
 import javafx.beans.property.SimpleStringProperty;
+import javafx.scene.Node;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.Label;
+import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
+import javafx.scene.layout.VBox;
 
 import java.sql.SQLException;
 import java.util.function.Function;
@@ -41,13 +45,63 @@ final class Ui {
         return alert.showAndWait().orElse(ButtonType.NO) == ButtonType.YES;
     }
 
-    static <T> void column(TableView<T> table, String title, Function<T, Object> value) {
+    static <T> TableColumn<T, String> column(TableView<T> table, String title, Function<T, Object> value) {
         TableColumn<T, String> column = new TableColumn<>(title);
         column.setCellValueFactory(cell -> {
             Object v = value.apply(cell.getValue());
             return new SimpleStringProperty(v == null ? "" : v.toString());
         });
         table.getColumns().add(column);
+        return column;
+    }
+
+    /** Shows a column's text as a coloured pill, e.g. "Completed" gets the CSS class badge-completed. */
+    static <T> TableColumn<T, String> badges(TableColumn<T, String> column) {
+        column.setCellFactory(col -> new TableCell<>() {
+            private final Label badge = new Label();
+
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(null);
+                if (empty || item == null || item.isBlank()) {
+                    setGraphic(null);
+                    return;
+                }
+                badge.setText(item);
+                badge.getStyleClass().setAll("label", "badge",
+                        "badge-" + item.trim().toLowerCase().replaceAll("\\s+", "-"));
+                setGraphic(badge);
+            }
+        });
+        return column;
+    }
+
+    /** Page title with a short muted subtitle underneath. */
+    static VBox pageHeader(String title, String subtitle) {
+        Label heading = new Label(title);
+        heading.getStyleClass().addAll("title", "page-title");
+        Label sub = new Label(subtitle);
+        sub.getStyleClass().add("page-subtitle");
+        VBox box = new VBox(2, heading, sub);
+        box.getStyleClass().add("page-header");
+        return box;
+    }
+
+    /** A small label above a form control, as in the reference design. */
+    static VBox field(String label, Node control) {
+        Label caption = new Label(label);
+        caption.getStyleClass().add("field-label");
+        caption.setLabelFor(control);
+        return new VBox(5, caption, control);
+    }
+
+    /** Styles a message label as a pill that only takes up space when it has text. */
+    static Label statusMessage(Label message) {
+        message.getStyleClass().add("status-message");
+        message.visibleProperty().bind(message.textProperty().isNotEmpty());
+        message.managedProperty().bind(message.visibleProperty());
+        return message;
     }
 
     private static void show(String message) {

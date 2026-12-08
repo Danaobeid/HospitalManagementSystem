@@ -10,9 +10,12 @@ import org.example.hospitalmanagementsystem.model.Role;
 import org.example.hospitalmanagementsystem.security.Session;
 import org.example.hospitalmanagementsystem.service.PatientService;
 
+import java.net.URL;
 import java.util.function.Function;
 
 public class PatientView extends BorderPane {
+
+    private static final String CSS = "/org/example/hospitalmanagementsystem/styles.css";
 
     private final PatientService service = new PatientService();
     private final Role role = Session.getCurrentUser().getRole();
@@ -28,23 +31,34 @@ public class PatientView extends BorderPane {
             FXCollections.observableArrayList(PatientService.BLOOD_TYPES));
 
     public PatientView() {
-        setPadding(new Insets(12));
+        setPadding(new Insets(0));
+        URL css = getClass().getResource(CSS);
+        if (css != null) getStylesheets().add(css.toExternalForm());
         buildTable();
         setTop(buildSearchBar());
         setCenter(table);
-        setRight(buildForm());
+        setRight(scrollable(buildForm()));
         refresh();
     }
 
     private HBox buildSearchBar() {
         search.setPromptText("Search by patient ID or name");
+        search.setPrefWidth(280);
+        VBox title = Ui.pageHeader("Patients", "Search, add and update patient records.");
         Button go = new Button("Search");
         Button all = new Button("Show all");
+        all.getStyleClass().add("secondary");
         go.setOnAction(e -> refresh());
         search.setOnAction(e -> refresh());
         all.setOnAction(e -> { search.clear(); refresh(); });
-        HBox box = new HBox(8, new Label("Patients"), search, go, all);
-        box.setPadding(new Insets(0, 0, 10, 0));
+        HBox tools = new HBox(8, search, go, all);
+        tools.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        tools.getStyleClass().add("toolbar");
+        Region grow = new Region();
+        HBox.setHgrow(grow, Priority.ALWAYS);
+        HBox box = new HBox(16, title, grow, tools);
+        box.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        box.setPadding(new Insets(6, 0, 16, 0));
         return box;
     }
 
@@ -62,34 +76,42 @@ public class PatientView extends BorderPane {
                     col("Email", p -> nz(p.email())));
         }
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        table.setPlaceholder(new Label("No patients found."));
         table.getSelectionModel().selectedItemProperty().addListener((o, a, p) -> fill(p));
     }
 
     private VBox buildForm() {
-        VBox box = new VBox(8);
-        box.setPadding(new Insets(0, 0, 0, 14));
-        box.setPrefWidth(290);
+        VBox box = new VBox(12);
+        box.getStyleClass().add("card");
+        box.setPrefWidth(310);
         gender.setMaxWidth(Double.MAX_VALUE);
         blood.setMaxWidth(Double.MAX_VALUE);
-        box.getChildren().addAll(
-                new Label("First name *"), first, new Label("Last name *"), last,
-                new Label("Date of birth *"), dob, new Label("Gender *"), gender,
-                new Label("Blood type"), blood);
+        dob.setMaxWidth(Double.MAX_VALUE);
+        Label heading = new Label("Patient details");
+        heading.getStyleClass().add("section-title");
+        box.getChildren().addAll(heading,
+                Ui.field("First name *", first), Ui.field("Last name *", last),
+                Ui.field("Date of birth *", dob), Ui.field("Gender *", gender),
+                Ui.field("Blood type", blood));
         if (!isDoctor) {
             box.getChildren().addAll(
-                    new Label("Phone"), phone, new Label("Email"), email,
-                    new Label("Address"), address);
+                    Ui.field("Phone", phone), Ui.field("Email", email),
+                    Ui.field("Address", address));
         }
 
         boolean canEdit = role == Role.Administrator || role == Role.Receptionist;
         if (canEdit) {
             Button add = new Button("Add"), upd = new Button("Update"), clr = new Button("Clear");
+            upd.getStyleClass().add("secondary");
+            clr.getStyleClass().add("ghost");
             add.setOnAction(e -> save(true));
             upd.setOnAction(e -> save(false));
             clr.setOnAction(e -> { table.getSelectionModel().clearSelection(); fill(null); });
-            HBox row = new HBox(6, add, upd, clr);
+            FlowPane row = new FlowPane(8, 8, add, upd, clr);
+            VBox.setMargin(row, new Insets(6, 0, 0, 0));
             if (role == Role.Administrator) {
                 Button del = new Button("Delete");
+                del.getStyleClass().add("danger");
                 del.setOnAction(e -> delete());
                 row.getChildren().add(del);
             }
@@ -99,7 +121,9 @@ public class PatientView extends BorderPane {
             dob.setDisable(true);
             gender.setDisable(true);
             blood.setDisable(true);
-            box.getChildren().add(new Label("View only."));
+            Label view = new Label("View only.");
+            view.getStyleClass().add("muted");
+            box.getChildren().add(view);
         }
         return box;
     }
@@ -127,9 +151,9 @@ public class PatientView extends BorderPane {
     private void delete() {
         Patient sel = table.getSelectionModel().getSelectedItem();
         if (sel == null) { info("Select a patient from the table first."); return; }
-        Alert ask = new Alert(Alert.AlertType.CONFIRMATION,
+        Alert ask = styled(new Alert(Alert.AlertType.CONFIRMATION,
                 "Delete patient " + sel.fullName() + "? This cannot be undone.",
-                ButtonType.YES, ButtonType.NO);
+                ButtonType.YES, ButtonType.NO));
         ask.setHeaderText("Confirm delete");
         if (ask.showAndWait().orElse(ButtonType.NO) != ButtonType.YES) return;
         try {
@@ -174,9 +198,28 @@ public class PatientView extends BorderPane {
         return c;
     }
 
+    /** Lets the long form scroll on short windows; the padding leaves room for the card shadow. */
+    private ScrollPane scrollable(VBox form) {
+        StackPane room = new StackPane(form);
+        room.setPadding(new Insets(2, 14, 30, 14));
+        ScrollPane scroll = new ScrollPane(room);
+        scroll.setFitToWidth(true);
+        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scroll.getStyleClass().add("form-scroll");
+        scroll.setMinWidth(form.getPrefWidth() + 30);
+        BorderPane.setMargin(scroll, new Insets(-2, -14, 0, 4));
+        return scroll;
+    }
+
+    private Alert styled(Alert a) {
+        URL css = getClass().getResource(CSS);
+        if (css != null) a.getDialogPane().getStylesheets().add(css.toExternalForm());
+        return a;
+    }
+
     private String nz(String s) { return s == null ? "" : s; }
 
-    private void info(String m) { new Alert(Alert.AlertType.INFORMATION, m).showAndWait(); }
+    private void info(String m) { styled(new Alert(Alert.AlertType.INFORMATION, m)).showAndWait(); }
 
-    private void error(String m) { new Alert(Alert.AlertType.ERROR, m).showAndWait(); }
+    private void error(String m) { styled(new Alert(Alert.AlertType.ERROR, m)).showAndWait(); }
 }

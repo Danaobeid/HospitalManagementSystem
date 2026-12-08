@@ -9,6 +9,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
@@ -24,8 +25,8 @@ public class DepartmentView extends VBox {
     private final Label message = new Label();
 
     public DepartmentView() {
-        super(10);
-        setPadding(new Insets(10));
+        super(16);
+        setPadding(new Insets(6, 0, 0, 0));
 
         search.setPromptText("Search by name or location");
         search.setPrefWidth(260);
@@ -33,6 +34,7 @@ public class DepartmentView extends VBox {
         find.setOnAction(e -> Ui.run(this::refresh));
         search.setOnAction(e -> Ui.run(this::refresh));
         Button showAll = new Button("Show all");
+        showAll.getStyleClass().add("secondary");
         showAll.setOnAction(e -> {
             search.clear();
             Ui.run(this::refresh);
@@ -43,15 +45,20 @@ public class DepartmentView extends VBox {
         Ui.column(table, "Location", Department::location);
         Ui.column(table, "Phone", Department::phone);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        table.setPlaceholder(new Label("No departments found."));
         VBox.setVgrow(table, Priority.ALWAYS);
 
-        getChildren().addAll(new HBox(8, search, find, showAll), table);
+        HBox tools = new HBox(8, search, find, showAll);
+        tools.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        tools.getStyleClass().add("toolbar");
+        getChildren().addAll(Ui.pageHeader("Departments", "Wards and units, where to find them and how to reach them."),
+                tools, table);
 
         // Only the administrator gets the editing form. The DAO checks the role again.
         if (Session.getCurrentUser().getRole() == Role.Administrator) {
             addForm();
         }
-        getChildren().add(message);
+        getChildren().add(Ui.statusMessage(message));
         Ui.run(this::refresh);
     }
 
@@ -73,6 +80,7 @@ public class DepartmentView extends VBox {
                 "Department added."));
 
         Button update = new Button("Save changes");
+        update.getStyleClass().add("secondary");
         update.setOnAction(e -> {
             Department d = selected();
             if (d != null) {
@@ -82,6 +90,7 @@ public class DepartmentView extends VBox {
         });
 
         Button delete = new Button("Delete");
+        delete.getStyleClass().add("danger");
         delete.setOnAction(e -> {
             Department d = selected();
             if (d != null && Ui.confirm("Delete the department \"" + d.name() + "\"?")) {
@@ -90,9 +99,17 @@ public class DepartmentView extends VBox {
         });
 
         Button clear = new Button("Clear form");
+        clear.getStyleClass().add("ghost");
         clear.setOnAction(e -> clearForm());
 
-        getChildren().addAll(new HBox(8, name, location, phone), new HBox(8, add, update, delete, clear));
+        Label heading = new Label("Department details");
+        heading.getStyleClass().add("section-title");
+        HBox fields = new HBox(14, Ui.field("Name *", name), Ui.field("Location", location), Ui.field("Phone", phone));
+        fields.getChildren().forEach(f -> HBox.setHgrow(f, Priority.ALWAYS));
+        FlowPane buttons = new FlowPane(8, 8, add, update, delete, clear);
+        VBox card = new VBox(14, heading, fields, buttons);
+        card.getStyleClass().add("card");
+        getChildren().add(card);
     }
 
     private Department selected() {
