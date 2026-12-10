@@ -114,8 +114,12 @@ public class MedicalRecordDao {
         return patient + ", " + when.format(DATE_TIME) + ", Dr. " + doctor;
     }
 
-    public void create(Integer appointmentId, LocalDate date, String symptoms, String diagnosis,
-                       String treatment, String notes) throws SQLException {
+    public void create(Integer appointmentId, LocalDate date, String symptoms,
+                       String diagnosis, String treatment,
+                       String notes) throws SQLException {
+
+        Authorization.requireRole(Role.Doctor);
+
         User user = requireAccess();
         if (appointmentId == null) {
             throw new IllegalArgumentException("Choose the appointment this record belongs to.");
@@ -179,7 +183,10 @@ public class MedicalRecordDao {
 
     public void update(int id, LocalDate date, String symptoms, String diagnosis, String treatment,
                        String notes) throws SQLException {
+        Authorization.requireRole(Role.Doctor);
+
         User user = requireAccess();
+
         String[] text = texts(symptoms, diagnosis, treatment, notes);
         try (Connection c = DatabaseConnection.getConnection()) {
             try (PreparedStatement s = c.prepareStatement("SELECT m.DoctorID, a.AppointmentDate FROM MedicalRecord m "

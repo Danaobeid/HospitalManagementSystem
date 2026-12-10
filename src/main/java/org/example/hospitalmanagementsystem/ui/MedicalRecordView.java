@@ -151,30 +151,48 @@ public class MedicalRecordView extends BorderPane {
 
     /** Shows a record in the form, or an empty form for a new record when r is null. */
     private void show(MedicalRecord r) {
-        boolean canEdit = r == null || user.getRole() == Role.Administrator
-                || Integer.valueOf(r.doctorId()).equals(user.getDoctorId());
+
+        boolean canEdit = user.getRole() == Role.Doctor
+                && user.getDoctorId() != null
+                && (r == null ||
+                Integer.valueOf(r.doctorId()).equals(user.getDoctorId()));
+
         if (r == null) {
-            heading.setText("New medical record");
+            heading.setText(canEdit
+                    ? "New medical record"
+                    : "Select a medical record");
         } else {
             message.setText("");
-            heading.setText("Record #" + r.id() + (canEdit ? "" : " (view only: another doctor's record)"));
+            heading.setText("Record #" + r.id()
+                    + (canEdit ? "" : " (View only)"));
         }
-        // A saved record always stays with its appointment.
-        appointment.setDisable(r != null);
-        appointment.setValue(r == null ? null : new Option(r.appointmentId(),
-                MedicalRecordDao.label(r.patientName(), r.appointmentDate(), r.doctorName())));
+
+        appointment.setDisable(r != null || !canEdit);
+
+        appointment.setValue(r == null ? null : new Option(
+                r.appointmentId(),
+                MedicalRecordDao.label(
+                        r.patientName(),
+                        r.appointmentDate(),
+                        r.doctorName()
+                )));
+
         date.setValue(r == null ? LocalDate.now() : r.date());
         date.setDisable(!canEdit);
+
         symptoms.setText(r == null ? "" : r.symptoms());
         diagnosis.setText(r == null ? "" : r.diagnosis());
         treatment.setText(r == null ? "" : r.treatment());
         notes.setText(r == null ? "" : r.notes());
-        for (TextArea area : List.of(symptoms, diagnosis, treatment, notes)) {
+
+        for (TextArea area : List.of(
+                symptoms, diagnosis, treatment, notes)) {
+
             area.setEditable(canEdit);
         }
-        create.setDisable(r != null);
+
+        create.setDisable(r != null || !canEdit);
         update.setDisable(r == null || !canEdit);
-        delete.setDisable(r == null);
     }
 
     /** The form is cleared only on success, so input is kept after an error. */
