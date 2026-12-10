@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
 
 public class PatientService {
 
-    public static final List<String> GENDERS = List.of("Male", "Female", "Other");
+    public static final List<String> GENDERS = List.of("Male", "Female");
     public static final List<String> BLOOD_TYPES =
             List.of("A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-");
 
