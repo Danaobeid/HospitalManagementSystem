@@ -30,21 +30,24 @@ public class PatientView extends BorderPane {
     private final ComboBox<String> blood = new ComboBox<>(
             FXCollections.observableArrayList(PatientService.BLOOD_TYPES));
 
-    public PatientView() {
+    public PatientView(Navigator nav) {
         setPadding(new Insets(0));
         URL css = getClass().getResource(CSS);
         if (css != null) getStylesheets().add(css.toExternalForm());
         buildTable();
         setTop(buildSearchBar());
         setCenter(table);
-        setRight(scrollable(buildForm()));
+        setRight(Ui.sidePanel(buildForm(nav), 310));
+        BorderPane.setMargin(getRight(), new Insets(-2, -14, 0, 4));
         refresh();
     }
 
     private HBox buildSearchBar() {
         search.setPromptText("Search by patient ID or name");
         search.setPrefWidth(280);
-        VBox title = Ui.pageHeader("Patients", "Search, add and update patient records.");
+        VBox title = Ui.pageHeader("Patients", isDoctor
+                ? "Find a patient, then open their visits or medical history."
+                : "Search, add and update patient records.");
         Button go = new Button("Search");
         Button all = new Button("Show all");
         all.getStyleClass().add("secondary");
@@ -80,10 +83,8 @@ public class PatientView extends BorderPane {
         table.getSelectionModel().selectedItemProperty().addListener((o, a, p) -> fill(p));
     }
 
-    private VBox buildForm() {
+    private VBox buildForm(Navigator nav) {
         VBox box = new VBox(12);
-        box.getStyleClass().add("card");
-        box.setPrefWidth(310);
         gender.setMaxWidth(Double.MAX_VALUE);
         blood.setMaxWidth(Double.MAX_VALUE);
         dob.setMaxWidth(Double.MAX_VALUE);
@@ -125,6 +126,7 @@ public class PatientView extends BorderPane {
             view.getStyleClass().add("muted");
             box.getChildren().add(view);
         }
+        box.getChildren().add(relatedLinks(nav));
         return box;
     }
 
@@ -198,17 +200,30 @@ public class PatientView extends BorderPane {
         return c;
     }
 
-    /** Lets the long form scroll on short windows; the padding leaves room for the card shadow. */
-    private ScrollPane scrollable(VBox form) {
-        StackPane room = new StackPane(form);
-        room.setPadding(new Insets(2, 14, 30, 14));
-        ScrollPane scroll = new ScrollPane(room);
-        scroll.setFitToWidth(true);
-        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        scroll.getStyleClass().add("form-scroll");
-        scroll.setMinWidth(form.getPrefWidth() + 30);
-        BorderPane.setMargin(scroll, new Insets(-2, -14, 0, 4));
-        return scroll;
+    /** Jumps from the selected patient to their appointments and medical history. */
+    private VBox relatedLinks(Navigator nav) {
+        Label heading = new Label("Related information");
+        heading.getStyleClass().add("field-label");
+        FlowPane links = new FlowPane(8, 8);
+        Button visits = new Button("Appointments");
+        visits.setOnAction(e -> nav.open(Navigator.APPOINTMENTS,
+                () -> new AppointmentView(nav, selectedId(), null)));
+        links.getChildren().add(visits);
+        if (nav.canOpen(Navigator.RECORDS)) {
+            Button history = new Button("Medical history");
+            history.setOnAction(e -> nav.open(Navigator.RECORDS,
+                    () -> new MedicalRecordView(nav, selectedId(), null)));
+            links.getChildren().add(history);
+        }
+        links.getChildren().forEach(b -> b.getStyleClass().add("secondary"));
+        links.disableProperty().bind(table.getSelectionModel().selectedItemProperty().isNull());
+        VBox box = new VBox(6, heading, links);
+        VBox.setMargin(box, new Insets(6, 0, 0, 0));
+        return box;
+    }
+
+    private String selectedId() {
+        return String.valueOf(table.getSelectionModel().getSelectedItem().patientId());
     }
 
     private Alert styled(Alert a) {

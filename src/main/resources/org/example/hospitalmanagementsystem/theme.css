@@ -543,6 +543,8 @@
 .badge-completed { -fx-background-color: -hms-success-bg; -fx-text-fill: -hms-success; }
 .badge-cancelled { -fx-background-color: -hms-danger-bg;  -fx-text-fill: -hms-danger; }
 .badge-yes       { -fx-background-color: -hms-success-bg; -fx-text-fill: -hms-success; }
+.badge-active    { -fx-background-color: -hms-success-bg; -fx-text-fill: -hms-success; }
+.badge-inactive  { -fx-background-color: -hms-danger-bg;  -fx-text-fill: -hms-danger; }
 .badge-no        { -fx-background-color: #EEF2F4;          -fx-text-fill: -hms-muted; }
 
 /* Inline status message (shown under forms) */

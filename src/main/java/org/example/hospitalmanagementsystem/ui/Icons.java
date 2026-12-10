@@ -19,6 +19,12 @@ final class Icons {
     static final String HEART = "M12 21s-7.5-4.6-9.6-9.4C.9 8.2 3 4 7 4c2.1 0 3.6 1.1 5 3 1.4-1.9 2.9-3 5-3 4 0"
             + " 6.1 4.2 4.6 7.6C19.5 16.4 12 21 12 21Z";
 
+    static final String HOME = "M12 3 3 10.5V21h6v-6h6v6h6V10.5Z";
+    static final String RECORD = "M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z"
+            + "M11 10v3H8v2h3v3h2v-3h3v-2h-3v-3Z";
+    static final String USERS = "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-4 0-7 2.2-7 5v2h14v-2c0-2.8-3-5-7-5Z"
+            + "M16 11a4 4 0 0 0 0-8 5.5 5.5 0 0 1 0 8Zm1.5 2.3A6 6 0 0 1 18 18v2h4v-2c0-2.3-1.9-4.1-4.5-4.7Z";
+
     private Icons() {
     }
 

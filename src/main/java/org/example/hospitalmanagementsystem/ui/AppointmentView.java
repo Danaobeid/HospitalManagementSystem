@@ -45,12 +45,17 @@ public class AppointmentView extends VBox {
     private final TextField reason = new TextField();
     private final ComboBox<AppointmentStatus> status = new ComboBox<>();
 
-    public AppointmentView() {
+    /** The filters may be null; they take an ID or a name. */
+    public AppointmentView(Navigator nav, String patientFilter, String doctorFilter) {
         super(16);
         setPadding(new Insets(6, 0, 0, 0));
 
-        findPatient.setPromptText("Patient name");
-        findDoctor.setPromptText("Doctor name");
+        findPatient.setPromptText("Patient name or ID");
+        findDoctor.setPromptText("Doctor name or ID");
+        findPatient.setText(patientFilter == null ? "" : patientFilter);
+        findDoctor.setText(doctorFilter == null ? "" : doctorFilter);
+        findPatient.setOnAction(e -> Ui.run(this::refresh));
+        findDoctor.setOnAction(e -> Ui.run(this::refresh));
         findDate.setPromptText("Date");
         findDate.setEditable(false);
         findStatus.setPromptText("Status");
@@ -73,6 +78,13 @@ public class AppointmentView extends VBox {
             filters.getChildren().add(findDoctor);
         }
         filters.getChildren().addAll(findDate, findStatus, find, showAll);
+        if (nav.canOpen(Navigator.RECORDS)) {
+            Button record = new Button("Medical record");
+            record.getStyleClass().add("secondary");
+            record.disableProperty().bind(table.getSelectionModel().selectedItemProperty().isNull());
+            record.setOnAction(e -> openRecord(nav));
+            filters.getChildren().add(record);
+        }
         filters.getStyleClass().add("toolbar");
         filters.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
 
@@ -85,15 +97,32 @@ public class AppointmentView extends VBox {
         Ui.badges(Ui.column(table, "Medical record", a -> a.hasRecord() ? "Yes" : "No"));
         table.setPlaceholder(new Label("No appointments found."));
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        table.setMinHeight(150);
         VBox.setVgrow(table, Priority.ALWAYS);
 
-        getChildren().addAll(Ui.pageHeader("Appointments", "Book, reschedule and track patient visits."),
+        getChildren().addAll(Ui.pageHeader("Appointments", role == Role.Doctor
+                        ? "Your visits. Select one to open or write its medical record."
+                        : "Book, reschedule and track patient visits."),
                 filters, table);
         if (role != Role.Doctor) {
             addForm();
         }
         getChildren().add(Ui.statusMessage(message));
         Ui.run(this::refresh);
+    }
+
+    /** Opens the appointment's medical record, or a new one when there is none yet. */
+    private void openRecord(Navigator nav) {
+        Appointment a = selected();
+        if (a == null) {
+            return;
+        }
+        if (!a.hasRecord() && (a.status() == AppointmentStatus.Cancelled
+                || a.dateTime().isAfter(LocalDateTime.now()))) {
+            message.setText("A medical record can be added once the appointment has taken place.");
+            return;
+        }
+        nav.open(Navigator.RECORDS, () -> new MedicalRecordView(nav, null, a));
     }
 
     private void addForm() {
