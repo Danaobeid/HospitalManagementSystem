@@ -26,7 +26,7 @@ import java.util.List;
  * - A new appointment is Scheduled and in the future. A changed date must also be in the future.
  * - A future appointment cannot be Completed.
  * - A doctor cannot have two non-cancelled appointments at the same date and time.
- * - With a medical record: patient, doctor and date are locked, no Cancelled, no delete.
+ * - With a medical record: patient, doctor and date are locked, status is Completed, no delete.
  * - Doctors only view their own appointments. Only the administrator deletes.
  */
 public class AppointmentDao {
@@ -184,8 +184,9 @@ public class AppointmentDao {
                     throw new IllegalArgumentException(
                             "This appointment has a medical record, so patient, doctor and date cannot change.");
                 }
-                if (status == AppointmentStatus.Cancelled) {
-                    throw new IllegalArgumentException("An appointment with a medical record cannot be cancelled.");
+                if (status != AppointmentStatus.Completed) {
+                    throw new IllegalArgumentException(
+                            "This appointment has a medical record, so its status must be Completed.");
                 }
             }
             if (moved) {

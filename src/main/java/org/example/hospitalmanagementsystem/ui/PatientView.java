@@ -88,6 +88,7 @@ public class PatientView extends BorderPane {
         gender.setMaxWidth(Double.MAX_VALUE);
         blood.setMaxWidth(Double.MAX_VALUE);
         dob.setMaxWidth(Double.MAX_VALUE);
+        Ui.dates(dob).setPromptText("yyyy-mm-dd");
         Label heading = new Label("Patient details");
         heading.getStyleClass().add("section-title");
         box.getChildren().addAll(heading,
@@ -132,6 +133,7 @@ public class PatientView extends BorderPane {
 
     private void save(boolean isNew) {
         try {
+            dob.commitValue(); // reads a typed date even if the field still has focus
             Patient sel = table.getSelectionModel().getSelectedItem();
             if (!isNew && sel == null) { info("Select a patient from the table first."); return; }
             Patient p = new Patient(isNew ? 0 : sel.patientId(), first.getText(), last.getText(),
