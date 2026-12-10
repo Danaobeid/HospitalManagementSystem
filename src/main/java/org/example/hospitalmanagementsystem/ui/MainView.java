@@ -12,6 +12,7 @@ import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.BorderPane;
@@ -25,10 +26,16 @@ import javafx.scene.layout.VBox;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 
-public class MainView extends BorderPane {
+public class MainView extends BorderPane implements Navigator {
+
+    /** A menu entry and the roles that may use it. */
+    private record Page(Button button, List<Role> roles) {
+    }
 
     private static final PseudoClass SELECTED = PseudoClass.getPseudoClass("selected");
     private static final double COMPACT_BELOW = 1000;
@@ -37,6 +44,7 @@ public class MainView extends BorderPane {
     private final StackPane content = new StackPane();
     private final FlowPane shortcuts = new FlowPane(18, 18);
     private final List<Button> navButtons = new ArrayList<>();
+    private final Map<String, Page> pages = new HashMap<>();
     private Button active;
 
     public MainView(Runnable onLogout) {
@@ -58,7 +66,14 @@ public class MainView extends BorderPane {
 
         Region grow = new Region();
         HBox.setHgrow(grow, Priority.ALWAYS);
-        HBox navbar = new HBox(14, Logo.lockup(34), grow, userChip);
+        Button password = new Button("Change password");
+        password.getStyleClass().add("ghost");
+        password.setOnAction(event -> {
+            if (PasswordDialogs.changeOwn(this)) {
+                new Alert(Alert.AlertType.INFORMATION, "Your password was changed.").showAndWait();
+            }
+        });
+        HBox navbar = new HBox(14, Logo.lockup(34), grow, password, userChip);
         navbar.setAlignment(Pos.CENTER_LEFT);
         navbar.getStyleClass().add("navbar");
         setTop(navbar);
@@ -71,16 +86,29 @@ public class MainView extends BorderPane {
         menu.setPrefWidth(220);
         menu.getChildren().add(menuLabel);
         setLeft(menu);
-        BorderPane.setMargin(menu, new Insets(0, 16, 0, 0));
+        BorderPane.setMargin(content, new Insets(0, -16, -16, 0)); // the pages' own padding fills this
         setCenter(content);
 
-        // Your partner can add her screens here in the same way.
-        addPage("Departments", Icons.DEPARTMENT, "Wards, locations and contact numbers.",
-                () -> new DepartmentView(), Role.Administrator, Role.Receptionist);
-        addPage("Appointments", Icons.CALENDAR, "Schedule, update and track patient visits.",
-                () -> new AppointmentView(), Role.Administrator, Role.Receptionist, Role.Doctor);
-        addPage("Patients", Icons.PATIENT, "Personal details, contacts and blood type.",
-                () -> new PatientView(), Role.Administrator, Role.Receptionist, Role.Doctor);
+        VBox welcome = buildWelcome(user);
+        Button home = navButton("Dashboard", Icons.HOME);
+        home.setOnAction(event -> {
+            show(welcome, home);
+            Motion.fadeUp(welcome, 0);
+        });
+
+        // Each page is listed with the roles that may open it. The DAOs check the role again.
+        addPage(APPOINTMENTS, Icons.CALENDAR, "Schedule, update and track patient visits.",
+                () -> new AppointmentView(this, null, null), Role.Administrator, Role.Receptionist, Role.Doctor);
+        addPage(PATIENTS, Icons.PATIENT, "Personal details, contacts and blood type.",
+                () -> new PatientView(this), Role.Administrator, Role.Receptionist, Role.Doctor);
+        addPage(RECORDS, Icons.RECORD, "Patient history, diagnoses and treatments.",
+                () -> new MedicalRecordView(this, null, null), Role.Administrator, Role.Doctor);
+        addPage(DOCTORS, Icons.HEART, "Specializations, departments and contacts.",
+                () -> new DoctorView(this, null), Role.Administrator, Role.Receptionist);
+        addPage(DEPARTMENTS, Icons.DEPARTMENT, "Wards, locations and contact numbers.",
+                () -> new DepartmentView(this), Role.Administrator, Role.Receptionist);
+        addPage(USERS, Icons.USERS, "Accounts, roles and access.",
+                () -> new UserView(), Role.Administrator);
 
         Region push = new Region();
         VBox.setVgrow(push, Priority.ALWAYS);
@@ -95,8 +123,7 @@ public class MainView extends BorderPane {
         menu.getChildren().addAll(push, logout);
         navButtons.add(logout);
 
-        VBox welcome = buildWelcome(user);
-        content.getChildren().setAll(welcome);
+        show(welcome, home);
 
         // Responsive: icon-only sidebar on narrow windows.
         widthProperty().addListener((obs, old, w) -> setCompact(w.doubleValue() < COMPACT_BELOW));
@@ -108,28 +135,57 @@ public class MainView extends BorderPane {
         Motion.stagger(shortcuts.getChildren(), 320, 90);
     }
 
-    private void addPage(String title, String icon, String description, Supplier<Node> page, Role... allowed) {
+    private void addPage(String title, String icon, String description, Supplier<Node> view, Role... allowed) {
         if (!Arrays.asList(allowed).contains(Session.getCurrentUser().getRole())) {
             return;
         }
+        Button button = navButton(title, icon);
+        button.setOnAction(event -> open(title, view));
+        pages.put(title, new Page(button, List.of(allowed)));
+        shortcuts.getChildren().add(featureCard(title, icon, description, button));
+    }
+
+    private Button navButton(String title, String icon) {
         Button button = new Button(title, Icons.icon(icon, 18));
         button.getStyleClass().add("nav-button");
         button.setMaxWidth(Double.MAX_VALUE);
         button.setTooltip(new Tooltip(title));
-        button.setOnAction(event -> {
-            try {
-                Authorization.requireRole(allowed);
-                Node view = page.get();
-                content.getChildren().setAll(view);
-                select(button);
-                Motion.enterPage(view);
-            } catch (SecurityException e) {
-                new Alert(Alert.AlertType.ERROR, e.getMessage()).showAndWait();
-            }
-        });
         menu.getChildren().add(button);
         navButtons.add(button);
-        shortcuts.getChildren().add(featureCard(title, icon, description, button));
+        return button;
+    }
+
+    @Override
+    public boolean canOpen(String title) {
+        return pages.containsKey(title);
+    }
+
+    @Override
+    public void open(String title, Supplier<Node> view) {
+        Page page = pages.get(title);
+        try {
+            if (page == null) {
+                throw new SecurityException("You do not have permission to open this page.");
+            }
+            Authorization.requireRole(page.roles().toArray(new Role[0]));
+            Node node = view.get();
+            show(node, page.button());
+            Motion.enterPage(node);
+        } catch (SecurityException e) {
+            new Alert(Alert.AlertType.ERROR, e.getMessage()).showAndWait();
+        }
+    }
+
+    /** Pages scroll when the window is too short for them; the padding leaves room for card shadows. */
+    private void show(Node view, Button button) {
+        StackPane room = new StackPane(view);
+        room.setPadding(new Insets(0, 16, 24, 16));
+        ScrollPane scroll = new ScrollPane(room);
+        scroll.setFitToWidth(true);
+        scroll.setFitToHeight(true);
+        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        content.getChildren().setAll(scroll);
+        select(button);
     }
 
     private void select(Button button) {
@@ -198,14 +254,18 @@ public class MainView extends BorderPane {
     }
 
     private static String firstName(String fullName) {
-        return fullName == null || fullName.isBlank() ? "there" : fullName.trim().split("\\s+")[0];
+        if (fullName == null || fullName.isBlank()) {
+            return "there";
+        }
+        // Keep "Dr. Ahmad Khalil" whole: greeting someone as just "Dr." would be odd.
+        return fullName.startsWith("Dr.") ? fullName.trim() : fullName.trim().split("\\s+")[0];
     }
 
     private static String initials(String fullName) {
         if (fullName == null || fullName.isBlank()) {
             return "?";
         }
-        String[] parts = fullName.trim().split("\\s+");
+        String[] parts = fullName.replaceFirst("^Dr\\.\\s+", "").trim().split("\\s+");
         String first = parts[0].substring(0, 1);
         String last = parts.length > 1 ? parts[parts.length - 1].substring(0, 1) : "";
         return (first + last).toUpperCase();

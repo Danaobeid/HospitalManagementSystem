@@ -1,6 +1,7 @@
 package org.example.hospitalmanagementsystem.ui;
 
 import javafx.beans.property.SimpleStringProperty;
+import javafx.geometry.Insets;
 import javafx.scene.Node;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonType;
@@ -8,6 +9,8 @@ import javafx.scene.control.Label;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
 import java.sql.SQLException;
@@ -51,6 +54,9 @@ final class Ui {
             Object v = value.apply(cell.getValue());
             return new SimpleStringProperty(v == null ? "" : v.toString());
         });
+        if (title.equals("ID")) {
+            column.setMaxWidth(70); // leaves the room to names and dates
+        }
         table.getColumns().add(column);
         return column;
     }
@@ -94,6 +100,20 @@ final class Ui {
         caption.getStyleClass().add("field-label");
         caption.setLabelFor(control);
         return new VBox(5, caption, control);
+    }
+
+    /** Puts a long form in a scrolling side panel; the padding leaves room for the card shadow. */
+    static ScrollPane sidePanel(VBox form, double width) {
+        form.getStyleClass().add("card");
+        form.setPrefWidth(width);
+        StackPane room = new StackPane(form);
+        room.setPadding(new Insets(2, 14, 30, 14));
+        ScrollPane scroll = new ScrollPane(room);
+        scroll.setFitToWidth(true);
+        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scroll.setMinWidth(width + 30);
+        scroll.setPrefWidth(width + 30);
+        return scroll;
     }
 
     /** Styles a message label as a pill that only takes up space when it has text. */

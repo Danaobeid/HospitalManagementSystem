@@ -8,6 +8,7 @@ import org.example.hospitalmanagementsystem.model.Role;
 import org.example.hospitalmanagementsystem.model.User;
 import org.example.hospitalmanagementsystem.security.Authorization;
 import org.example.hospitalmanagementsystem.security.Session;
+import org.example.hospitalmanagementsystem.service.Input;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -30,7 +31,7 @@ import java.util.List;
  */
 public class AppointmentDao {
 
-    /** Every filter is optional (null or empty means "any"). */
+    /** Every filter is optional (null or empty means "any"). Patient and doctor: ID or part of the name. */
     public List<Appointment> search(String patient, String doctor, LocalDate date,
                                     AppointmentStatus status) throws SQLException {
         Authorization.requireRole(Role.Administrator, Role.Receptionist, Role.Doctor);
@@ -54,11 +55,17 @@ public class AppointmentDao {
             sql.append(" AND a.DoctorID = ?");
             values.add(user.getDoctorId());
         }
-        if (patient != null && !patient.isBlank()) {
+        if (Input.isId(patient)) {
+            sql.append(" AND a.PatientID = ?");
+            values.add(Integer.parseInt(patient.trim()));
+        } else if (patient != null && !patient.isBlank()) {
             sql.append(" AND CONCAT(p.FirstName, ' ', p.LastName) LIKE ?");
             values.add("%" + patient.trim() + "%");
         }
-        if (doctor != null && !doctor.isBlank()) {
+        if (Input.isId(doctor)) {
+            sql.append(" AND a.DoctorID = ?");
+            values.add(Integer.parseInt(doctor.trim()));
+        } else if (doctor != null && !doctor.isBlank()) {
             sql.append(" AND CONCAT(d.FirstName, ' ', d.LastName) LIKE ?");
             values.add("%" + doctor.trim() + "%");
         }

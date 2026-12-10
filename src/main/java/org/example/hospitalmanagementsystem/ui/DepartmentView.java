@@ -2,6 +2,7 @@ package org.example.hospitalmanagementsystem.ui;
 
 import org.example.hospitalmanagementsystem.dao.DepartmentDao;
 import org.example.hospitalmanagementsystem.model.Department;
+import org.example.hospitalmanagementsystem.model.Option;
 import org.example.hospitalmanagementsystem.model.Role;
 import org.example.hospitalmanagementsystem.security.Session;
 import javafx.geometry.Insets;
@@ -24,7 +25,7 @@ public class DepartmentView extends VBox {
     private final TextField phone = new TextField();
     private final Label message = new Label();
 
-    public DepartmentView() {
+    public DepartmentView(Navigator nav) {
         super(16);
         setPadding(new Insets(6, 0, 0, 0));
 
@@ -46,9 +47,19 @@ public class DepartmentView extends VBox {
         Ui.column(table, "Phone", Department::phone);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
         table.setPlaceholder(new Label("No departments found."));
+        table.setMinHeight(150);
         VBox.setVgrow(table, Priority.ALWAYS);
 
-        HBox tools = new HBox(8, search, find, showAll);
+        Button doctors = new Button("View doctors");
+        doctors.getStyleClass().add("secondary");
+        doctors.disableProperty().bind(table.getSelectionModel().selectedItemProperty().isNull());
+        doctors.setOnAction(e -> {
+            Department d = selected();
+            if (d != null) {
+                nav.open(Navigator.DOCTORS, () -> new DoctorView(nav, new Option(d.id(), d.name())));
+            }
+        });
+        HBox tools = new HBox(8, search, find, showAll, doctors);
         tools.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         tools.getStyleClass().add("toolbar");
         getChildren().addAll(Ui.pageHeader("Departments", "Wards and units, where to find them and how to reach them."),

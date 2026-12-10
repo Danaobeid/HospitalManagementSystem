@@ -2,6 +2,8 @@ package org.example.hospitalmanagementsystem.security;
 
 import org.mindrot.jbcrypt.BCrypt;
 
+import java.security.SecureRandom;
+
 public final class PasswordService {
 
     public static final String RULES =
@@ -23,6 +25,21 @@ public final class PasswordService {
         String error = validate(plain);
         if (error != null) throw new IllegalArgumentException(error);
         return BCrypt.hashpw(plain, BCrypt.gensalt(10));
+    }
+
+    /** A random password that satisfies RULES, without look-alike characters such as 0/O or 1/l. */
+    public static String generateTemporary() {
+        String alphabet = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+        SecureRandom random = new SecureRandom();
+        while (true) {
+            StringBuilder password = new StringBuilder();
+            for (int i = 0; i < 12; i++) {
+                password.append(alphabet.charAt(random.nextInt(alphabet.length())));
+            }
+            if (validate(password.toString()) == null) {
+                return password.toString();
+            }
+        }
     }
 
     public static boolean matches(String plain, String storedHash) {
