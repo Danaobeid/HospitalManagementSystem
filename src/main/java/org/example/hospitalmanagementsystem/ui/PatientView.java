@@ -37,7 +37,7 @@ public class PatientView extends BorderPane {
         buildTable();
         setTop(buildSearchBar());
         setCenter(table);
-        setRight(Ui.sidePanel(buildForm(nav), 310));
+        setRight(buildForm(nav));
         BorderPane.setMargin(getRight(), new Insets(-2, -14, 0, 4));
         refresh();
     }
@@ -83,8 +83,9 @@ public class PatientView extends BorderPane {
         table.getSelectionModel().selectedItemProperty().addListener((o, a, p) -> fill(p));
     }
 
-    private VBox buildForm(Navigator nav) {
+    private Region buildForm(Navigator nav) {
         VBox box = new VBox(12);
+        FlowPane buttons = null;
         gender.setMaxWidth(Double.MAX_VALUE);
         blood.setMaxWidth(Double.MAX_VALUE);
         dob.setMaxWidth(Double.MAX_VALUE);
@@ -109,15 +110,13 @@ public class PatientView extends BorderPane {
             add.setOnAction(e -> save(true));
             upd.setOnAction(e -> save(false));
             clr.setOnAction(e -> { table.getSelectionModel().clearSelection(); fill(null); });
-            FlowPane row = new FlowPane(8, 8, add, upd, clr);
-            VBox.setMargin(row, new Insets(6, 0, 0, 0));
+            buttons = new FlowPane(8, 8, add, upd, clr);
             if (role == Role.Administrator) {
                 Button del = new Button("Delete");
                 del.getStyleClass().add("danger");
                 del.setOnAction(e -> delete());
-                row.getChildren().add(del);
+                buttons.getChildren().add(del);
             }
-            box.getChildren().add(row);
         } else {
             for (TextField f : new TextField[]{first, last, phone, email, address}) f.setEditable(false);
             dob.setDisable(true);
@@ -128,7 +127,7 @@ public class PatientView extends BorderPane {
             box.getChildren().add(view);
         }
         box.getChildren().add(relatedLinks(nav));
-        return box;
+        return Ui.sidePanel(box, buttons, 310);
     }
 
     private void save(boolean isNew) {

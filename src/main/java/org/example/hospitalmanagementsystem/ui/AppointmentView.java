@@ -121,9 +121,13 @@ public class AppointmentView extends VBox {
             message.setText("This appointment has no medical record yet. Only its doctor can write one.");
             return;
         }
-        if (!a.hasRecord() && (a.status() == AppointmentStatus.Cancelled
-                || a.dateTime().isAfter(LocalDateTime.now()))) {
-            message.setText("A medical record can be added once the appointment has taken place.");
+        if (!a.hasRecord() && a.status() == AppointmentStatus.Cancelled) {
+            message.setText("This appointment is cancelled, so it cannot have a medical record.");
+            return;
+        }
+        if (!a.hasRecord() && a.dateTime().isAfter(LocalDateTime.now())) {
+            message.setText("You can write this record after the appointment, from "
+                    + a.dateTime().format(DATE_TIME) + ".");
             return;
         }
         nav.open(Navigator.RECORDS, () -> new MedicalRecordView(nav, null, a));

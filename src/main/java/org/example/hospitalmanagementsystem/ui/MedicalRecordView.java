@@ -6,6 +6,7 @@ import org.example.hospitalmanagementsystem.model.MedicalRecord;
 import org.example.hospitalmanagementsystem.model.Option;
 import org.example.hospitalmanagementsystem.model.Role;
 import org.example.hospitalmanagementsystem.security.Session;
+import javafx.beans.binding.Bindings;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
@@ -17,6 +18,7 @@ import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 import java.time.LocalDate;
@@ -92,7 +94,7 @@ public class MedicalRecordView extends BorderPane {
         table.getSelectionModel().selectedItemProperty().addListener((obs, old, r) -> show(r));
         setCenter(table);
 
-        setRight(Ui.sidePanel(buildForm(), 330));
+        setRight(buildForm());
         BorderPane.setMargin(getRight(), new Insets(-2, -14, 0, 4));
 
         if (start != null && start.hasRecord()) {
@@ -108,7 +110,7 @@ public class MedicalRecordView extends BorderPane {
         }
     }
 
-    private VBox buildForm() {
+    private Region buildForm() {
         heading.getStyleClass().add("section-title");
         heading.setWrapText(true);
         appointment.setPromptText("Choose an appointment");
@@ -129,20 +131,29 @@ public class MedicalRecordView extends BorderPane {
                         treatment.getText(), notes.getText()), "Medical record updated.");
             }
         });
-        Button clear = new Button("New / clear");
+        Button clear = new Button("New record");
         clear.getStyleClass().add("ghost");
         clear.setOnAction(e -> {
             message.setText("");
             clearForm();
         });
-        FlowPane buttons = new FlowPane(8, 8, create, update, clear);
-        buttons.setVisible(canEdit);
-        buttons.setManaged(canEdit);
+        // Explains an empty list, which would otherwise look like a fault.
+        Label hint = new Label("No appointment is waiting for a record. Each of your appointments is listed here "
+                + "once its time has passed, unless it is cancelled or already has a record.");
+        hint.getStyleClass().add("muted");
+        hint.setWrapText(true);
+        hint.visibleProperty().bind(Bindings.isEmpty(appointment.getItems())
+                .and(appointment.disableProperty().not()));
+        hint.managedProperty().bind(hint.visibleProperty());
+
         message.setWrapText(true);
-        return new VBox(12, heading, Ui.statusMessage(message),
-                Ui.field("Appointment *", appointment), Ui.field("Record date *", date),
+        message.setMinHeight(Region.USE_PREF_SIZE); // never cut the message off
+        VBox form = new VBox(12, heading,
+                Ui.field("Appointment *", appointment), hint, Ui.field("Record date *", date),
                 Ui.field("Symptoms *", symptoms), Ui.field("Diagnosis *", diagnosis),
-                Ui.field("Treatment", treatment), Ui.field("Notes", notes), buttons);
+                Ui.field("Treatment", treatment), Ui.field("Notes", notes));
+        VBox buttons = new VBox(10, Ui.statusMessage(message), new FlowPane(8, 8, create, update, clear));
+        return Ui.sidePanel(form, canEdit ? buttons : null, 330);
     }
 
     /** Shows a record in the form, or an empty form for a new record when r is null. */

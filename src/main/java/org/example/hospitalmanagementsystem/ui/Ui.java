@@ -2,6 +2,7 @@ package org.example.hospitalmanagementsystem.ui;
 
 import javafx.beans.property.SimpleStringProperty;
 import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonType;
@@ -12,6 +13,7 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tooltip;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
@@ -147,18 +149,28 @@ final class Ui {
         return new VBox(5, caption, control);
     }
 
-    /** Puts a long form in a scrolling side panel; the padding leaves room for the card shadow. */
-    static ScrollPane sidePanel(VBox form, double width) {
-        form.getStyleClass().add("card");
-        form.setPrefWidth(width);
-        StackPane room = new StackPane(form);
-        room.setPadding(new Insets(2, 14, 30, 14));
-        ScrollPane scroll = new ScrollPane(room);
+    /**
+     * A form beside a table. Long forms scroll, but the buttons (null for none) always stay in view.
+     * The padding leaves room for the card shadow.
+     */
+    static Region sidePanel(VBox form, Node buttons, double width) {
+        form.setPadding(new Insets(0, 12, 0, 0));
+        ScrollPane scroll = new ScrollPane(form);
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        scroll.setMinWidth(width + 30);
-        scroll.setPrefWidth(width + 30);
-        return scroll;
+        scroll.setMinHeight(120);
+        VBox card = new VBox(14, scroll);
+        card.getStyleClass().add("card");
+        if (buttons != null) {
+            card.getChildren().add(buttons);
+        }
+        StackPane room = new StackPane(card);
+        room.setPadding(new Insets(2, 14, 30, 14));
+        room.setMinWidth(width + 30);
+        room.setPrefWidth(width + 30);
+        StackPane.setAlignment(card, Pos.TOP_CENTER);
+        card.setMaxHeight(Region.USE_PREF_SIZE);
+        return room;
     }
 
     /** Styles a message label as a pill that only takes up space when it has text. */
