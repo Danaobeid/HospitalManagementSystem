@@ -110,7 +110,7 @@ public class MedicalRecordView extends BorderPane {
         appointment.setMaxWidth(Double.MAX_VALUE);
         appointment.setPrefWidth(280);
         date.setMaxWidth(Double.MAX_VALUE);
-        date.setEditable(false);
+        Ui.dates(date).setEditable(false);
 
         create.setOnAction(e -> save(() -> dao.create(
                 appointment.getValue() == null ? null : appointment.getValue().id(), date.getValue(),

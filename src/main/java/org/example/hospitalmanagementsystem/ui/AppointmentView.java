@@ -56,7 +56,7 @@ public class AppointmentView extends VBox {
         findDoctor.setText(doctorFilter == null ? "" : doctorFilter);
         findPatient.setOnAction(e -> Ui.run(this::refresh));
         findDoctor.setOnAction(e -> Ui.run(this::refresh));
-        findDate.setPromptText("Date");
+        Ui.dates(findDate).setPromptText("Date");
         findDate.setEditable(false);
         findStatus.setPromptText("Status");
         findStatus.getItems().setAll(AppointmentStatus.values());
@@ -128,7 +128,7 @@ public class AppointmentView extends VBox {
     private void addForm() {
         patient.setPromptText("Patient *");
         doctor.setPromptText("Doctor *");
-        date.setPromptText("Date *");
+        Ui.dates(date).setPromptText("Date *");
         date.setEditable(false);
         time.setPromptText("Time * (HH:mm)");
         reason.setPromptText("Reason");
@@ -187,7 +187,7 @@ public class AppointmentView extends VBox {
         reason.setPrefWidth(220);
         FlowPane fields = new FlowPane(14, 12,
                 Ui.field("Patient *", patient), Ui.field("Doctor *", doctor), Ui.field("Date *", date),
-                Ui.field("Time *", time), Ui.field("Reason", reason), Ui.field("Status", status));
+                Ui.field("Time *", time), Ui.field("Reason", reason), Ui.field("Status (when editing)", status));
         VBox card = new VBox(14, heading, fields, buttons);
         card.getStyleClass().add("card");
         getChildren().add(card);

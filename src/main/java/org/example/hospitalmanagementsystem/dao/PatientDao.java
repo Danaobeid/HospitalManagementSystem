@@ -2,11 +2,14 @@ package org.example.hospitalmanagementsystem.dao;
 
 import org.example.hospitalmanagementsystem.database.DatabaseConnection;
 import org.example.hospitalmanagementsystem.model.Patient;
+import org.example.hospitalmanagementsystem.model.Role;
+import org.example.hospitalmanagementsystem.security.Authorization;
 
 import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
 
+/** Use through PatientService, which validates input and hides contact details from doctors. */
 public class PatientDao {
 
     private static final String SELECT =
@@ -14,6 +17,7 @@ public class PatientDao {
                     + "FROM Patient ";
 
     public List<Patient> findAll() throws SQLException {
+        Authorization.requireRole(Role.Administrator, Role.Receptionist, Role.Doctor);
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(SELECT + "ORDER BY PatientID")) {
             return read(ps);
@@ -21,6 +25,7 @@ public class PatientDao {
     }
 
     public List<Patient> search(String term) throws SQLException {
+        Authorization.requireRole(Role.Administrator, Role.Receptionist, Role.Doctor);
         String sql = SELECT + "WHERE CAST(PatientID AS CHAR) = ? OR FirstName LIKE ? "
                 + "OR LastName LIKE ? OR CONCAT(FirstName,' ',LastName) LIKE ? ORDER BY PatientID";
         String like = "%" + term + "%";
@@ -35,6 +40,7 @@ public class PatientDao {
     }
 
     public void insert(Patient p) throws SQLException {
+        Authorization.requireRole(Role.Administrator, Role.Receptionist);
         String sql = "INSERT INTO Patient (FirstName, LastName, DateOfBirth, Gender, Phone, Email, Address, BloodType) "
                 + "VALUES (?,?,?,?,?,?,?,?)";
         try (Connection c = DatabaseConnection.getConnection();
@@ -45,21 +51,29 @@ public class PatientDao {
     }
 
     public void update(Patient p) throws SQLException {
+        Authorization.requireRole(Role.Administrator, Role.Receptionist);
         String sql = "UPDATE Patient SET FirstName=?, LastName=?, DateOfBirth=?, Gender=?, Phone=?, "
                 + "Email=?, Address=?, BloodType=? WHERE PatientID=?";
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
             bind(ps, p);
             ps.setInt(9, p.patientId());
-            ps.executeUpdate();
+            requireFound(ps.executeUpdate());
         }
     }
 
     public void delete(int patientId) throws SQLException {
+        Authorization.requireRole(Role.Administrator);
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement("DELETE FROM Patient WHERE PatientID = ?")) {
             ps.setInt(1, patientId);
-            ps.executeUpdate();
+            requireFound(ps.executeUpdate());
+        }
+    }
+
+    private void requireFound(int rows) {
+        if (rows == 0) {
+            throw new IllegalArgumentException("This patient no longer exists. Refresh the list.");
         }
     }
 

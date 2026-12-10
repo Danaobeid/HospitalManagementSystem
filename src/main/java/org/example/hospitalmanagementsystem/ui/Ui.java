@@ -5,15 +5,20 @@ import javafx.geometry.Insets;
 import javafx.scene.Node;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.util.StringConverter;
 
 import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.function.Function;
 
 /** Small helpers shared by all screens. */
@@ -54,11 +59,51 @@ final class Ui {
             Object v = value.apply(cell.getValue());
             return new SimpleStringProperty(v == null ? "" : v.toString());
         });
+        column.setCellFactory(c -> new TextCell<>());
         if (title.equals("ID")) {
             column.setMaxWidth(70); // leaves the room to names and dates
         }
         table.getColumns().add(column);
         return column;
+    }
+
+    /** A one-line cell that shows its full text in a tooltip, because long text is cut off. */
+    private static final class TextCell<T> extends TableCell<T, String> {
+        private final Tooltip tooltip = new Tooltip();
+
+        TextCell() {
+            tooltip.setWrapText(true);
+            tooltip.setMaxWidth(420);
+        }
+
+        @Override
+        protected void updateItem(String item, boolean empty) {
+            super.updateItem(item, empty);
+            boolean blank = empty || item == null || item.isBlank();
+            setText(blank ? null : item.replaceAll("\\s+", " "));
+            tooltip.setText(blank ? "" : item);
+            setTooltip(blank ? null : tooltip);
+        }
+    }
+
+    /** Shows and reads dates as yyyy-MM-dd everywhere. Text that is not a date empties the field. */
+    static DatePicker dates(DatePicker picker) {
+        picker.setConverter(new StringConverter<>() {
+            @Override
+            public String toString(LocalDate date) {
+                return date == null ? "" : date.toString();
+            }
+
+            @Override
+            public LocalDate fromString(String text) {
+                try {
+                    return text == null || text.isBlank() ? null : LocalDate.parse(text.trim());
+                } catch (DateTimeParseException e) {
+                    return null;
+                }
+            }
+        });
+        return picker;
     }
 
     /** Shows a column's text as a coloured pill, e.g. "Completed" gets the CSS class badge-completed. */
