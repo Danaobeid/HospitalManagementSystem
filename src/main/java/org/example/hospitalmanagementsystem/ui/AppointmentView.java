@@ -111,10 +111,14 @@ public class AppointmentView extends VBox {
         Ui.run(this::refresh);
     }
 
-    /** Opens the appointment's medical record, or a new one when there is none yet. */
+    /** Opens the appointment's medical record; a doctor can start a new one when there is none yet. */
     private void openRecord(Navigator nav) {
         Appointment a = selected();
         if (a == null) {
+            return;
+        }
+        if (!a.hasRecord() && role != Role.Doctor) {
+            message.setText("This appointment has no medical record yet. Only its doctor can write one.");
             return;
         }
         if (!a.hasRecord() && (a.status() == AppointmentStatus.Cancelled

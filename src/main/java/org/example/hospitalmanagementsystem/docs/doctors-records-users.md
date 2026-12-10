@@ -16,9 +16,9 @@ Every DAO method checks the role with `Authorization.requireRole`. Hiding menus 
 |---|---|---|---|
 | View / search doctors | Yes | Yes | No |
 | Add / edit / delete doctors | Yes | No | No |
-| View / search medical records | All | No | Own records, and patients who have an appointment with them |
-| Create / edit medical records | Yes | No | Own appointments only |
-| Delete medical records | Yes | No | No |
+| View / search medical records | All | No | Own records only |
+| Create / edit medical records | No | No | Own appointments only |
+| Delete medical records | No | No | No |
 | Manage user accounts | Yes | No | No |
 | Change own password | Yes | Yes | Yes |
 
@@ -28,10 +28,12 @@ appointment is locked, and shows no medical content.
 ## Links between screens
 - Department -> its doctors
 - Doctor -> their appointments
-- Patient -> their appointments, and their medical history (administrator and doctor)
-- Appointment -> its medical record, or a new one if it has none (administrator and doctor)
+- Patient -> their appointments, and their medical history (administrator; a doctor sees only the records they wrote)
+- Appointment -> its medical record (administrator and doctor), or a new one if it has none (doctor)
 
 ## Medical record rules
+- Only the treating doctor writes or edits a record. The administrator can only view it. Nobody can delete one.
+- A doctor sees only their own records, even when a patient also visits other doctors.
 - Patient and doctor are copied from the appointment, so the three references always agree.
 - One record per appointment (also enforced by the UNIQUE key on AppointmentID).
 - The appointment must already have started and must not be cancelled.

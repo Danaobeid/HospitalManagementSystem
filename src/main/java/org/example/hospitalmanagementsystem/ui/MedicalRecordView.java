@@ -5,7 +5,6 @@ import org.example.hospitalmanagementsystem.model.Appointment;
 import org.example.hospitalmanagementsystem.model.MedicalRecord;
 import org.example.hospitalmanagementsystem.model.Option;
 import org.example.hospitalmanagementsystem.model.Role;
-import org.example.hospitalmanagementsystem.model.User;
 import org.example.hospitalmanagementsystem.security.Session;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -26,7 +25,8 @@ import java.util.List;
 public class MedicalRecordView extends BorderPane {
 
     private final MedicalRecordDao dao = new MedicalRecordDao();
-    private final User user = Session.getCurrentUser();
+    /** Doctors see only their own records, so they may edit every record shown. Administrators only view. */
+    private final boolean canEdit = Session.getCurrentUser().getRole() == Role.Doctor;
     private final TableView<MedicalRecord> table = new TableView<>();
     private final TextField findPatient = new TextField();
     private final TextField findDoctor = new TextField();
@@ -41,7 +41,6 @@ public class MedicalRecordView extends BorderPane {
     private final TextArea notes = area();
     private final Button create = new Button("Create record");
     private final Button update = new Button("Save changes");
-    private final Button delete = new Button("Delete");
     private final Label message = new Label();
 
     /**
@@ -68,10 +67,16 @@ public class MedicalRecordView extends BorderPane {
             findAppointment.clear();
             Ui.run(this::refresh);
         });
-        FlowPane tools = new FlowPane(8, 8, findPatient, findDoctor, findAppointment, find, showAll);
+        FlowPane tools = new FlowPane(8, 8, findPatient);
+        if (!canEdit) {
+            tools.getChildren().add(findDoctor); // a doctor's list only holds their own records
+        }
+        tools.getChildren().addAll(findAppointment, find, showAll);
         tools.setAlignment(Pos.CENTER_LEFT);
         tools.getStyleClass().add("toolbar");
-        VBox top = new VBox(16, Ui.pageHeader("Medical records", "Patient history, diagnoses and treatments."), tools);
+        VBox top = new VBox(16, Ui.pageHeader("Medical records", canEdit
+                ? "Your patients' records. Only you can edit them."
+                : "View only. Records are written by the treating doctor."), tools);
         top.setPadding(new Insets(6, 0, 16, 0));
         setTop(top);
 
@@ -131,17 +136,8 @@ public class MedicalRecordView extends BorderPane {
             clearForm();
         });
         FlowPane buttons = new FlowPane(8, 8, create, update, clear);
-        if (user.getRole() == Role.Administrator) {
-            delete.getStyleClass().add("danger");
-            delete.setOnAction(e -> {
-                MedicalRecord r = table.getSelectionModel().getSelectedItem();
-                if (r != null && Ui.confirm("Delete medical record #" + r.id() + " of " + r.patientName()
-                        + "? This cannot be undone.")) {
-                    save(() -> dao.delete(r.id()), "Medical record deleted.");
-                }
-            });
-            buttons.getChildren().add(delete);
-        }
+        buttons.setVisible(canEdit);
+        buttons.setManaged(canEdit);
         message.setWrapText(true);
         return new VBox(12, heading, Ui.statusMessage(message),
                 Ui.field("Appointment *", appointment), Ui.field("Record date *", date),
@@ -151,12 +147,6 @@ public class MedicalRecordView extends BorderPane {
 
     /** Shows a record in the form, or an empty form for a new record when r is null. */
     private void show(MedicalRecord r) {
-
-        boolean canEdit = user.getRole() == Role.Doctor
-                && user.getDoctorId() != null
-                && (r == null ||
-                Integer.valueOf(r.doctorId()).equals(user.getDoctorId()));
-
         if (r == null) {
             heading.setText(canEdit
                     ? "New medical record"
@@ -177,7 +167,7 @@ public class MedicalRecordView extends BorderPane {
                         r.doctorName()
                 )));
 
-        date.setValue(r == null ? LocalDate.now() : r.date());
+        date.setValue(r != null ? r.date() : canEdit ? LocalDate.now() : null);
         date.setDisable(!canEdit);
 
         symptoms.setText(r == null ? "" : r.symptoms());
@@ -191,8 +181,8 @@ public class MedicalRecordView extends BorderPane {
             area.setEditable(canEdit);
         }
 
-        create.setDisable(r != null || !canEdit);
-        update.setDisable(r == null || !canEdit);
+        create.setDisable(r != null);
+        update.setDisable(r == null);
     }
 
     /** The form is cleared only on success, so input is kept after an error. */
@@ -212,6 +202,9 @@ public class MedicalRecordView extends BorderPane {
 
     private void refresh() throws Exception {
         table.getItems().setAll(dao.search(findPatient.getText(), findDoctor.getText(), findAppointment.getText()));
+        if (!canEdit) {
+            return; // only doctors choose an appointment to write a record for
+        }
         Option chosen = appointment.getValue();
         appointment.getItems().setAll(dao.appointmentsWithoutRecord());
         appointment.setValue(chosen);

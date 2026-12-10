@@ -26,7 +26,7 @@ medical records and user accounts. Built with Java, JavaFX, JDBC and MySQL/Maria
 | Doctors | Full | View, search | No access |
 | Patients | Full | Add, edit, search | View, search (no contact details) |
 | Appointments | Full | Create, edit, search, change status | View own |
-| Medical records | Full | No access | Own appointments; reads their patients' history |
+| Medical records | View, search | No access | Own records only: view, create, edit, search |
 | User accounts | Full | No access | No access |
 
 Permissions are enforced in the data layer, so hiding a button is never the only protection.

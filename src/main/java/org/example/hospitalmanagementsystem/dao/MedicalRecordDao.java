@@ -26,8 +26,9 @@ import java.util.List;
 /**
  * Rules:
  * - Receptionists have no access.
- * - A doctor reads their own records, and the history of patients who have an appointment with them.
- * - A doctor creates and edits records only for their own appointments. Only the administrator deletes.
+ * - The administrator can only view records.
+ * - A doctor views, creates and edits only the records of their own appointments.
+ * - Nobody deletes a record.
  * - Patient and doctor always come from the appointment, so the three references cannot disagree.
  * - One record per appointment; the appointment must have started and must not be cancelled.
  * - Creating a record marks the appointment Completed.
@@ -49,9 +50,7 @@ public class MedicalRecordDao {
                         + "JOIN Appointment a ON a.AppointmentID = m.AppointmentID WHERE 1 = 1");
         List<Object> values = new ArrayList<>();
         if (user.getRole() == Role.Doctor) {
-            sql.append(" AND (m.DoctorID = ? OR EXISTS (SELECT 1 FROM Appointment x "
-                    + "WHERE x.PatientID = m.PatientID AND x.DoctorID = ? AND x.Status <> 'Cancelled'))");
-            values.add(user.getDoctorId());
+            sql.append(" AND m.DoctorID = ?");
             values.add(user.getDoctorId());
         }
         person(sql, values, "p", "PatientID", patient);
@@ -83,22 +82,20 @@ public class MedicalRecordDao {
         }
     }
 
-    /** Appointments the current user may write a record for. */
+    /** Appointments the current doctor may write a record for. */
     public List<Option> appointmentsWithoutRecord() throws SQLException {
+        Authorization.requireRole(Role.Doctor);
         User user = requireAccess();
-        boolean doctorOnly = user.getRole() == Role.Doctor;
         String sql = "SELECT a.AppointmentID, CONCAT(p.FirstName, ' ', p.LastName), a.AppointmentDate, "
                 + "CONCAT(d.FirstName, ' ', d.LastName) FROM Appointment a "
                 + "JOIN Patient p ON p.PatientID = a.PatientID JOIN Doctor d ON d.DoctorID = a.DoctorID "
                 + "LEFT JOIN MedicalRecord m ON m.AppointmentID = a.AppointmentID "
-                + "WHERE m.RecordID IS NULL AND a.Status <> 'Cancelled' AND a.AppointmentDate <= ?"
-                + (doctorOnly ? " AND a.DoctorID = ?" : "") + " ORDER BY a.AppointmentDate DESC";
+                + "WHERE m.RecordID IS NULL AND a.Status <> 'Cancelled' AND a.AppointmentDate <= ? "
+                + "AND a.DoctorID = ? ORDER BY a.AppointmentDate DESC";
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement s = c.prepareStatement(sql)) {
             s.setTimestamp(1, Timestamp.valueOf(LocalDateTime.now()));
-            if (doctorOnly) {
-                s.setInt(2, user.getDoctorId());
-            }
+            s.setInt(2, user.getDoctorId());
             List<Option> result = new ArrayList<>();
             try (ResultSet r = s.executeQuery()) {
                 while (r.next()) {
@@ -206,19 +203,6 @@ public class MedicalRecordDao {
                 s.setInt(6, id);
                 s.executeUpdate();
             }
-        }
-    }
-
-    public void delete(int id) throws SQLException {
-        Authorization.requireRole(Role.Administrator);
-        try (Connection c = DatabaseConnection.getConnection();
-             PreparedStatement s = c.prepareStatement("DELETE FROM MedicalRecord WHERE RecordID = ?")) {
-            s.setInt(1, id);
-            if (s.executeUpdate() == 0) {
-                throw new IllegalArgumentException("This medical record no longer exists. Refresh the list.");
-            }
-        } catch (SQLIntegrityConstraintViolationException e) {
-            throw new IllegalArgumentException("This record cannot be deleted because other data refers to it.", e);
         }
     }
 
